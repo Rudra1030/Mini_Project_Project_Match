@@ -1,0 +1,128 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   // "idea_owner", "developer", or "both"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  projects          Project[]
+  developerProfile  DeveloperProfile?
+  interests         Interest[]
+  connectionsFrom   Connection[]      @relation("ConnectionFrom")
+  connectionsTo     Connection[]      @relation("ConnectionTo")
+  sentMessages      Message[]         @relation("SentMessages")
+  receivedMessages  Message[]         @relation("ReceivedMessages")
+}
+
+model Project {
+  id             String    @id @default(uuid())
+  title          String
+  description    String
+  requiredSkills String    // JSON array stored as string
+  status         String    @default("open") // "open", "in_progress", "closed"
+  
+  // New detailed fields
+  projectScale   String?   // "Small", "Medium", "Large"
+  budget         String?   // Budget range
+  timeline       String?   // Expected duration
+  startDate      DateTime? // Project start date
+  deadline       DateTime? // Deadline for expressing interest
+  teamSize       Int?      // Number of developers needed
+  commitment     String?   // "Full-time", "Part-time", "Flexible"
+  location       String?   // "Remote", "Hybrid", "On-site"
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   String
+  interests Interest[]
+}
+
+model DeveloperProfile {
+  id           String   @id @default(uuid())
+  bio          String
+  skills       String   // JSON array stored as string
+  experience   String   // "junior", "mid", "senior"
+  availability Boolean  @default(true)
+  portfolioUrl String?
+  
+  // New detailed fields
+  yearsOfExperience Int?      // Total years of professional experience
+  hourlyRate        String?   // Hourly rate range
+  specializations   String?   // JSON array of specializations
+  languages         String?   // JSON array of programming languages
+  preferredRoles    String?   // JSON array of preferred roles
+  githubUrl         String?   // GitHub profile URL
+  linkedinUrl       String?   // LinkedIn profile URL
+  location          String?   // Developer location
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique
+}
+
+model Interest {
+  id        String   @id @default(uuid())
+  status    String   @default("pending") // "pending", "approved", "rejected"
+  message   String?  // Optional message from developer
+  createdAt DateTime @default(now())
+
+  // Relations
+  developer   User    @relation(fields: [developerId], references: [id], onDelete: Cascade)
+  developerId String
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId   String
+
+  @@unique([developerId, projectId])
+}
+
+model Connection {
+  id        String   @id @default(uuid())
+  status    String   @default("pending") // "pending", "approved", "rejected"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  fromUser   User      @relation("ConnectionFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  fromUserId String
+  toUser     User      @relation("ConnectionTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  toUserId   String
+  messages   Message[]
+
+  @@unique([fromUserId, toUserId])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  content   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  sender       User       @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  senderId     String
+  receiver     User       @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  receiverId   String
+  connection   Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  connectionId String
+}
